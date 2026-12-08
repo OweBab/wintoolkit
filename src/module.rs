@@ -31,9 +31,16 @@ pub trait ToolModule {
 }
 
 pub fn status_bar(ui: &mut egui::Ui, text: impl Into<String>) {
+    ui.add_space(4.0);
     ui.separator();
+    ui.add_space(2.0);
     ui.horizontal(|ui| {
-        ui.add_space(4.0);
+        ui.add_space(2.0);
+        ui.label(
+            egui::RichText::new("●")
+                .small()
+                .color(egui::Color32::from_rgb(90, 170, 110)),
+        );
         ui.label(
             egui::RichText::new(text.into())
                 .small()

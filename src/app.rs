@@ -49,26 +49,46 @@ impl eframe::App for WinToolkitApp {
 
         egui::SidePanel::left("nav")
             .resizable(false)
-            .exact_width(220.0)
+            .exact_width(230.0)
             .show(ctx, |ui| {
-                ui.add_space(10.0);
-                ui.heading("WinToolkit");
-                ui.label(
-                    egui::RichText::new("Fast, local, no bloat")
-                        .small()
-                        .color(ui.visuals().weak_text_color()),
-                );
+                ui.add_space(12.0);
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new("⚙").size(22.0));
+                    ui.vertical(|ui| {
+                        ui.heading(egui::RichText::new("WinToolkit").size(22.0).strong());
+                        ui.label(
+                            egui::RichText::new("Fast, local, no bloat")
+                                .small()
+                                .color(ui.visuals().weak_text_color()),
+                        );
+                    });
+                });
                 ui.add_space(10.0);
                 ui.separator();
+                ui.add_space(8.0);
+                ui.label(
+                    egui::RichText::new("TOOLS")
+                        .small()
+                        .strong()
+                        .color(ui.visuals().weak_text_color()),
+                );
                 ui.add_space(6.0);
 
                 for i in 0..self.modules.len() {
                     let selected = i == self.active;
                     let label = format!("{}  {}", self.modules[i].icon(), self.modules[i].name());
-                    let resp = ui.add_sized(
-                        [ui.available_width(), 34.0],
-                        egui::SelectableLabel::new(selected, egui::RichText::new(label).size(15.0)),
-                    );
+                    let button = egui::Button::new(egui::RichText::new(label).size(14.5))
+                        .fill(if selected {
+                            ui.visuals().selection.bg_fill.linear_multiply(0.35)
+                        } else {
+                            egui::Color32::TRANSPARENT
+                        })
+                        .stroke(if selected {
+                            egui::Stroke::new(1.0_f32, ui.visuals().selection.bg_fill)
+                        } else {
+                            egui::Stroke::NONE
+                        });
+                    let resp = ui.add_sized([ui.available_width(), 36.0], button);
                     if resp.clicked() {
                         self.set_active(i);
                     }
@@ -76,12 +96,20 @@ impl eframe::App for WinToolkitApp {
                 }
 
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
-                    ui.add_space(10.0);
+                    ui.add_space(12.0);
                     ui.label(
                         egui::RichText::new("MIT License • no telemetry")
                             .small()
                             .color(ui.visuals().weak_text_color()),
                     );
+                    ui.label(
+                        egui::RichText::new("v0.1.0")
+                            .small()
+                            .color(ui.visuals().weak_text_color()),
+                    );
+                    ui.add_space(6.0);
+                    ui.separator();
+                    ui.add_space(6.0);
                     ui.label(
                         egui::RichText::new(format!(
                             "Active: {}",
@@ -94,21 +122,31 @@ impl eframe::App for WinToolkitApp {
 
         egui::CentralPanel::default().show(ctx, |ui| {
             let active = self.active;
-            ui.horizontal(|ui| {
-                ui.heading(format!(
-                    "{} {}",
-                    self.modules[active].icon(),
-                    self.modules[active].name()
-                ));
-                ui.add_space(8.0);
-                ui.label(
-                    egui::RichText::new(self.modules[active].description())
-                        .color(ui.visuals().weak_text_color()),
-                );
-            });
-            ui.add_space(4.0);
-            ui.separator();
+
+            egui::Frame::none()
+                .inner_margin(egui::Margin::symmetric(4.0, 2.0))
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            egui::RichText::new(format!(
+                                "{} {}",
+                                self.modules[active].icon(),
+                                self.modules[active].name()
+                            ))
+                            .size(24.0)
+                            .strong(),
+                        );
+                    });
+                    ui.add_space(2.0);
+                    ui.label(
+                        egui::RichText::new(self.modules[active].description())
+                            .color(ui.visuals().weak_text_color()),
+                    );
+                });
+
             ui.add_space(6.0);
+            ui.separator();
+            ui.add_space(8.0);
 
             self.modules[active].show(ctx, ui);
         });
