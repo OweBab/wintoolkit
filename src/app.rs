@@ -15,13 +15,13 @@ pub struct WinToolkitApp {
 impl WinToolkitApp {
     pub fn new() -> Self {
         let modules: Vec<Box<dyn ToolModule>> = vec![
-            Box::new(FileManagerModule::new()),   // 1
-            Box::new(SearchModule::new()),         // 3 (placed early for convenience)
-            Box::new(ArchiveModule::new()),        // 2
-            Box::new(QuickUtilsModule::new()),    // 4
-            Box::new(DiskAnalyzerModule::new()),   // 5
-            Box::new(SyncModule::new()),           // 6
-            Box::new(DiffModule::new()),           // 7
+            Box::new(FileManagerModule::new()),  // 1
+            Box::new(SearchModule::new()),       // 3 (placed early for convenience)
+            Box::new(ArchiveModule::new()),      // 2
+            Box::new(QuickUtilsModule::new()),   // 4
+            Box::new(DiskAnalyzerModule::new()), // 5
+            Box::new(SyncModule::new()),         // 6
+            Box::new(DiffModule::new()),         // 7
         ];
         let mut app = Self { modules, active: 0 };
         app.modules[0].on_activate();
@@ -83,8 +83,11 @@ impl eframe::App for WinToolkitApp {
                             .color(ui.visuals().weak_text_color()),
                     );
                     ui.label(
-                        egui::RichText::new(format!("Active: {}", self.modules[self.active].name()))
-                            .small(),
+                        egui::RichText::new(format!(
+                            "Active: {}",
+                            self.modules[self.active].name()
+                        ))
+                        .small(),
                     );
                 });
             });

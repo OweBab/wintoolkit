@@ -199,16 +199,27 @@ impl SyncModule {
                     }
                     ActionKind::Conflict => {
                         errors += 1;
-                        let _ = tx.send(SyncMsg::Progress(format!("Conflict skipped: {}", action.rel)));
+                        let _ = tx.send(SyncMsg::Progress(format!(
+                            "Conflict skipped: {}",
+                            action.rel
+                        )));
                         continue;
                     }
                 };
                 match result {
-                    Ok(()) => { done += 1; let _ = tx.send(SyncMsg::Progress(format!("OK: {}", action.rel))); }
-                    Err(e) => { errors += 1; let _ = tx.send(SyncMsg::Progress(format!("ERR: {} ({e})", action.rel))); }
+                    Ok(()) => {
+                        done += 1;
+                        let _ = tx.send(SyncMsg::Progress(format!("OK: {}", action.rel)));
+                    }
+                    Err(e) => {
+                        errors += 1;
+                        let _ = tx.send(SyncMsg::Progress(format!("ERR: {} ({e})", action.rel)));
+                    }
                 }
             }
-            let _ = tx.send(SyncMsg::Done(format!("Sync finished. {done} succeeded, {errors} errors/conflicts.")));
+            let _ = tx.send(SyncMsg::Done(format!(
+                "Sync finished. {done} succeeded, {errors} errors/conflicts."
+            )));
         });
     }
 
@@ -231,14 +242,24 @@ impl SyncModule {
 }
 
 impl ToolModule for SyncModule {
-    fn id(&self) -> &'static str { "sync" }
-    fn name(&self) -> &'static str { "Folder Sync" }
-    fn icon(&self) -> &'static str { "🔁" }
-    fn description(&self) -> &'static str { "One-way/two-way sync by size and modified time." }
+    fn id(&self) -> &'static str {
+        "sync"
+    }
+    fn name(&self) -> &'static str {
+        "Folder Sync"
+    }
+    fn icon(&self) -> &'static str {
+        "🔁"
+    }
+    fn description(&self) -> &'static str {
+        "One-way/two-way sync by size and modified time."
+    }
 
     fn show(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
         self.poll();
-        if self.running { ctx.request_repaint(); }
+        if self.running {
+            ctx.request_repaint();
+        }
 
         ui.group(|ui| {
             ui.horizontal(|ui| {
@@ -253,53 +274,77 @@ impl ToolModule for SyncModule {
                 ui.selectable_value(&mut self.one_way, true, "One-way (mirror source -> target)");
                 ui.selectable_value(&mut self.one_way, false, "Two-way");
                 if self.one_way {
-                    ui.checkbox(&mut self.allow_delete, "Allow deleting extra files in target");
+                    ui.checkbox(
+                        &mut self.allow_delete,
+                        "Allow deleting extra files in target",
+                    );
                 }
             });
             ui.horizontal(|ui| {
-                if ui.button("Preview").clicked() { self.build_plan(); }
-                if ui.button("Apply Sync").clicked() { self.apply_plan(); }
+                if ui.button("Preview").clicked() {
+                    self.build_plan();
+                }
+                if ui.button("Apply Sync").clicked() {
+                    self.apply_plan();
+                }
                 if ui.button("Create target folder").clicked() {
                     let dst = PathBuf::from(self.target.trim());
                     if dst.as_os_str().is_empty() {
                         self.status = "Target path is empty.".into();
                     } else {
                         match std::fs::create_dir_all(&dst) {
-                            Ok(()) => self.status = format!("Created target folder: {}", dst.display()),
+                            Ok(()) => {
+                                self.status = format!("Created target folder: {}", dst.display())
+                            }
                             Err(e) => self.status = format!("Failed to create target: {e}"),
                         }
                     }
                 }
-                if ui.button("Clear plan").clicked() { self.plan.clear(); self.status = "Plan cleared.".into(); }
+                if ui.button("Clear plan").clicked() {
+                    self.plan.clear();
+                    self.status = "Plan cleared.".into();
+                }
             });
         });
 
         ui.label(egui::RichText::new(&self.status).small());
         ui.separator();
 
-        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            egui::Grid::new("sync_plan_grid").striped(true).show(ui, |ui| {
-                ui.strong("Action");
-                ui.strong("Path");
-                ui.strong("Reason");
-                ui.end_row();
-                for a in &self.plan {
-                    let (label, color) = match a.kind {
-                        ActionKind::CopyToTarget => ("copy -> target", egui::Color32::from_rgb(120, 210, 120)),
-                        ActionKind::CopyToSource => ("copy -> source", egui::Color32::from_rgb(120, 180, 255)),
-                        ActionKind::DeleteTarget => ("delete target", egui::Color32::from_rgb(230, 120, 120)),
-                        ActionKind::Conflict => ("conflict", egui::Color32::from_rgb(240, 190, 90)),
-                    };
-                    ui.colored_label(color, label);
-                    ui.label(&a.rel);
-                    ui.label(&a.reason);
-                    ui.end_row();
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                egui::Grid::new("sync_plan_grid")
+                    .striped(true)
+                    .show(ui, |ui| {
+                        ui.strong("Action");
+                        ui.strong("Path");
+                        ui.strong("Reason");
+                        ui.end_row();
+                        for a in &self.plan {
+                            let (label, color) = match a.kind {
+                                ActionKind::CopyToTarget => {
+                                    ("copy -> target", egui::Color32::from_rgb(120, 210, 120))
+                                }
+                                ActionKind::CopyToSource => {
+                                    ("copy -> source", egui::Color32::from_rgb(120, 180, 255))
+                                }
+                                ActionKind::DeleteTarget => {
+                                    ("delete target", egui::Color32::from_rgb(230, 120, 120))
+                                }
+                                ActionKind::Conflict => {
+                                    ("conflict", egui::Color32::from_rgb(240, 190, 90))
+                                }
+                            };
+                            ui.colored_label(color, label);
+                            ui.label(&a.rel);
+                            ui.label(&a.reason);
+                            ui.end_row();
+                        }
+                    });
+                if self.plan.is_empty() {
+                    ui.label("No planned actions.");
                 }
             });
-            if self.plan.is_empty() {
-                ui.label("No planned actions.");
-            }
-        });
 
         status_bar(ui, "Preview before applying. Deletions only happen in one-way mode when explicitly enabled.");
     }
@@ -309,16 +354,32 @@ fn scan_files(root: &Path) -> BTreeMap<String, FileInfo> {
     let mut map = BTreeMap::new();
     let mut stack = vec![root.to_path_buf()];
     while let Some(dir) = stack.pop() {
-        let rd = match fs::read_dir(&dir) { Ok(r) => r, Err(_) => continue };
+        let rd = match fs::read_dir(&dir) {
+            Ok(r) => r,
+            Err(_) => continue,
+        };
         for entry in rd.flatten() {
             let path = entry.path();
-            let meta = match fs::symlink_metadata(&path) { Ok(m) => m, Err(_) => continue };
+            let meta = match fs::symlink_metadata(&path) {
+                Ok(m) => m,
+                Err(_) => continue,
+            };
             if meta.is_dir() {
                 stack.push(path);
             } else if meta.is_file() {
-                let rel = path.strip_prefix(root).unwrap_or(&path).to_string_lossy().replace('\\', "/");
+                let rel = path
+                    .strip_prefix(root)
+                    .unwrap_or(&path)
+                    .to_string_lossy()
+                    .replace('\\', "/");
                 let modified = meta.modified().unwrap_or(SystemTime::UNIX_EPOCH);
-                map.insert(rel, FileInfo { size: meta.len(), modified });
+                map.insert(
+                    rel,
+                    FileInfo {
+                        size: meta.len(),
+                        modified,
+                    },
+                );
             }
         }
     }

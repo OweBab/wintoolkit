@@ -1,6 +1,9 @@
 use eframe::egui;
 use std::sync::mpsc::{self, Receiver};
-use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
 use std::thread;
 
 use crate::module::{status_bar, ToolModule};
@@ -44,7 +47,9 @@ impl QuickUtilsModule {
         #[cfg(windows)]
         {
             thread::spawn(move || unsafe {
-                use windows::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey, MOD_CONTROL, MOD_WIN};
+                use windows::Win32::UI::Input::KeyboardAndMouse::{
+                    RegisterHotKey, UnregisterHotKey, MOD_CONTROL, MOD_WIN,
+                };
                 use windows::Win32::UI::WindowsAndMessaging::{GetMessageW, MSG, WM_HOTKEY};
                 // Register Win+Ctrl+T (id 1) and Win+Ctrl+C (id 2)
                 let _ = RegisterHotKey(None, 1, MOD_WIN | MOD_CONTROL, u32::from(b'T'));
@@ -52,11 +57,17 @@ impl QuickUtilsModule {
                 let mut msg = MSG::default();
                 while running.load(Ordering::Relaxed) {
                     let r = GetMessageW(&mut msg, None, 0, 0);
-                    if r.0 <= 0 { break; }
+                    if r.0 <= 0 {
+                        break;
+                    }
                     if msg.message == WM_HOTKEY {
                         match msg.wParam.0 {
-                            1 => { let _ = tx.send(HotkeyEvent::ToggleAlwaysOnTop); }
-                            2 => { let _ = tx.send(HotkeyEvent::PickColor); }
+                            1 => {
+                                let _ = tx.send(HotkeyEvent::ToggleAlwaysOnTop);
+                            }
+                            2 => {
+                                let _ = tx.send(HotkeyEvent::PickColor);
+                            }
                             _ => {}
                         }
                     }
@@ -64,7 +75,9 @@ impl QuickUtilsModule {
                 let _ = UnregisterHotKey(None, 1);
                 let _ = UnregisterHotKey(None, 2);
             });
-            self.status = "Global hotkeys registered: Win+Ctrl+T (always-on-top), Win+Ctrl+C (pick color).".into();
+            self.status =
+                "Global hotkeys registered: Win+Ctrl+T (always-on-top), Win+Ctrl+C (pick color)."
+                    .into();
         }
 
         #[cfg(not(windows))]
@@ -98,7 +111,10 @@ impl QuickUtilsModule {
         #[cfg(windows)]
         {
             unsafe {
-                use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowLongW, SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST, HWND_NOTOPMOST, SWP_NOMOVE, SWP_NOSIZE, WS_EX_TOPMOST};
+                use windows::Win32::UI::WindowsAndMessaging::{
+                    GetForegroundWindow, GetWindowLongW, SetWindowPos, GWL_EXSTYLE, HWND_NOTOPMOST,
+                    HWND_TOPMOST, SWP_NOMOVE, SWP_NOSIZE, WS_EX_TOPMOST,
+                };
                 let hwnd = GetForegroundWindow();
                 if hwnd.0 == std::ptr::null_mut() {
                     self.status = "No foreground window found.".into();
@@ -109,20 +125,26 @@ impl QuickUtilsModule {
                 let flag = if is_top { HWND_NOTOPMOST } else { HWND_TOPMOST };
                 let _ = SetWindowPos(hwnd, flag, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
                 self.always_on_top_enabled = !is_top;
-                self.status = if is_top { "Foreground window: always-on-top disabled.".into() } else { "Foreground window: always-on-top enabled.".into() };
+                self.status = if is_top {
+                    "Foreground window: always-on-top disabled.".into()
+                } else {
+                    "Foreground window: always-on-top enabled.".into()
+                };
             }
         }
         #[cfg(not(windows))]
-        { self.status = "Always-on-top is only supported on Windows.".into(); }
+        {
+            self.status = "Always-on-top is only supported on Windows.".into();
+        }
     }
 
     fn pick_color_under_cursor(&mut self) {
         #[cfg(windows)]
         {
             unsafe {
+                use windows::Win32::Foundation::POINT;
                 use windows::Win32::Graphics::Gdi::{GetDC, GetPixel, ReleaseDC};
                 use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
-                use windows::Win32::Foundation::POINT;
                 let mut pt = POINT::default();
                 if GetCursorPos(&mut pt).is_err() {
                     self.status = "Could not get cursor position.".into();
@@ -149,17 +171,29 @@ impl QuickUtilsModule {
             }
         }
         #[cfg(not(windows))]
-        { self.status = "Color picker is only supported on Windows.".into(); }
+        {
+            self.status = "Color picker is only supported on Windows.".into();
+        }
     }
 }
 
 impl ToolModule for QuickUtilsModule {
-    fn id(&self) -> &'static str { "quick_utils" }
-    fn name(&self) -> &'static str { "Quick Utilities" }
-    fn icon(&self) -> &'static str { "⚡" }
-    fn description(&self) -> &'static str { "Always-on-top toggle and screen color picker." }
+    fn id(&self) -> &'static str {
+        "quick_utils"
+    }
+    fn name(&self) -> &'static str {
+        "Quick Utilities"
+    }
+    fn icon(&self) -> &'static str {
+        "⚡"
+    }
+    fn description(&self) -> &'static str {
+        "Always-on-top toggle and screen color picker."
+    }
 
-    fn is_background(&self) -> bool { true }
+    fn is_background(&self) -> bool {
+        true
+    }
 
     fn background_tick(&mut self, _ctx: &egui::Context) {
         self.poll_hotkeys();
@@ -191,11 +225,20 @@ impl ToolModule for QuickUtilsModule {
                 if ui.button("Pick color under cursor").clicked() {
                     self.pick_color_under_cursor();
                 }
-                let color = egui::Color32::from_rgb(self.picked_color[0], self.picked_color[1], self.picked_color[2]);
-                let (rect, _) = ui.allocate_exact_size(egui::vec2(44.0, 22.0), egui::Sense::hover());
+                let color = egui::Color32::from_rgb(
+                    self.picked_color[0],
+                    self.picked_color[1],
+                    self.picked_color[2],
+                );
+                let (rect, _) =
+                    ui.allocate_exact_size(egui::vec2(44.0, 22.0), egui::Sense::hover());
                 ui.painter().rect_filled(rect, 4.0, color);
-                ui.painter().rect_stroke(rect, 4.0, ui.visuals().widgets.noninteractive.bg_stroke);
-                let hex = format!("#{:02X}{:02X}{:02X}", self.picked_color[0], self.picked_color[1], self.picked_color[2]);
+                ui.painter()
+                    .rect_stroke(rect, 4.0, ui.visuals().widgets.noninteractive.bg_stroke);
+                let hex = format!(
+                    "#{:02X}{:02X}{:02X}",
+                    self.picked_color[0], self.picked_color[1], self.picked_color[2]
+                );
                 ui.monospace(&hex);
                 if ui.small_button("Copy hex").clicked() {
                     match copy_text_to_clipboard(&hex) {
@@ -222,9 +265,16 @@ impl ToolModule for QuickUtilsModule {
         });
 
         ui.add_space(6.0);
-        ui.label(egui::RichText::new(&self.status).small().color(ui.visuals().weak_text_color()));
+        ui.label(
+            egui::RichText::new(&self.status)
+                .small()
+                .color(ui.visuals().weak_text_color()),
+        );
 
-        status_bar(ui, "Hotkeys are event-driven (GetMessage loop). No polling when idle.");
+        status_bar(
+            ui,
+            "Hotkeys are event-driven (GetMessage loop). No polling when idle.",
+        );
     }
 }
 
@@ -232,8 +282,12 @@ impl ToolModule for QuickUtilsModule {
 fn copy_text_to_clipboard(text: &str) -> Result<(), String> {
     unsafe {
         use windows::Win32::Foundation::HANDLE;
-        use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData};
-        use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
+        use windows::Win32::System::DataExchange::{
+            CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData,
+        };
+        use windows::Win32::System::Memory::{
+            GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE,
+        };
 
         const CF_UNICODETEXT: u32 = 13;
 

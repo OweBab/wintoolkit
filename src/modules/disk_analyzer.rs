@@ -67,7 +67,10 @@ impl DiskAnalyzerModule {
 
         thread::spawn(move || {
             if !root.exists() {
-                let _ = tx.send(ScanMsg::Error(format!("Path does not exist: {}", root.display())));
+                let _ = tx.send(ScanMsg::Error(format!(
+                    "Path does not exist: {}",
+                    root.display()
+                )));
                 return;
             }
             match scan_dir(&root, &cancel, &files, &bytes) {
@@ -107,10 +110,18 @@ impl DiskAnalyzerModule {
 }
 
 impl ToolModule for DiskAnalyzerModule {
-    fn id(&self) -> &'static str { "disk_analyzer" }
-    fn name(&self) -> &'static str { "Disk Analyzer" }
-    fn icon(&self) -> &'static str { "📊" }
-    fn description(&self) -> &'static str { "Scan folder sizes with a visual tree/bar breakdown." }
+    fn id(&self) -> &'static str {
+        "disk_analyzer"
+    }
+    fn name(&self) -> &'static str {
+        "Disk Analyzer"
+    }
+    fn icon(&self) -> &'static str {
+        "📊"
+    }
+    fn description(&self) -> &'static str {
+        "Scan folder sizes with a visual tree/bar breakdown."
+    }
 
     fn show(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
         self.poll();
@@ -121,7 +132,10 @@ impl ToolModule for DiskAnalyzerModule {
         ui.horizontal(|ui| {
             ui.label("Path:");
             ui.add(egui::TextEdit::singleline(&mut self.path).desired_width(420.0));
-            if ui.button(if self.scanning { "Rescan" } else { "Scan" }).clicked() {
+            if ui
+                .button(if self.scanning { "Rescan" } else { "Scan" })
+                .clicked()
+            {
                 self.start_scan();
             }
             if self.scanning && ui.button("Cancel").clicked() {
@@ -139,22 +153,34 @@ impl ToolModule for DiskAnalyzerModule {
         let files = self.scanned_files.load(Ordering::Relaxed);
         let bytes = self.scanned_bytes.load(Ordering::Relaxed);
         if self.scanning {
-            ui.label(egui::RichText::new(format!("Scanning... {files} files, {}", format_size(bytes))).small());
+            ui.label(
+                egui::RichText::new(format!("Scanning... {files} files, {}", format_size(bytes)))
+                    .small(),
+            );
         } else {
-            ui.label(egui::RichText::new(&self.status).small().color(ui.visuals().weak_text_color()));
+            ui.label(
+                egui::RichText::new(&self.status)
+                    .small()
+                    .color(ui.visuals().weak_text_color()),
+            );
         }
         ui.separator();
 
         if let Some(root) = &self.root {
             let total = root.size.max(1);
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                show_node(ui, root, total, 0);
-            });
+            egui::ScrollArea::vertical()
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    show_node(ui, root, total, 0);
+                });
         } else {
             ui.label("No scan results yet.");
         }
 
-        status_bar(ui, "Tip: scan a specific folder for faster results. Large roots may take a while.");
+        status_bar(
+            ui,
+            "Tip: scan a specific folder for faster results. Large roots may take a while.",
+        );
     }
 }
 
@@ -173,13 +199,17 @@ fn show_node(ui: &mut egui::Ui, node: &Node, total: u64, depth: usize) {
             .show_header(ui, |ui| {
                 let bar_width = (ui.available_width() * 0.35).clamp(80.0, 260.0);
                 ui.label(label);
-                let (rect, _) = ui.allocate_exact_size(egui::vec2(bar_width, 14.0), egui::Sense::hover());
+                let (rect, _) =
+                    ui.allocate_exact_size(egui::vec2(bar_width, 14.0), egui::Sense::hover());
                 let fill = rect.width() * (pct as f32 / 100.0).clamp(0.0, 1.0);
-                ui.painter().rect_filled(rect, 2.0, ui.visuals().extreme_bg_color);
+                ui.painter()
+                    .rect_filled(rect, 2.0, ui.visuals().extreme_bg_color);
                 let mut fill_rect = rect;
                 fill_rect.set_width(fill.max(1.0));
-                ui.painter().rect_filled(fill_rect, 2.0, egui::Color32::from_rgb(90, 160, 255));
-                ui.painter().rect_stroke(rect, 2.0, ui.visuals().widgets.noninteractive.bg_stroke);
+                ui.painter()
+                    .rect_filled(fill_rect, 2.0, egui::Color32::from_rgb(90, 160, 255));
+                ui.painter()
+                    .rect_stroke(rect, 2.0, ui.visuals().widgets.noninteractive.bg_stroke);
             })
             .body(|ui| {
                 for child in &node.children {
@@ -195,7 +225,10 @@ fn scan_dir(
     files_counter: &AtomicU64,
     bytes_counter: &AtomicU64,
 ) -> Result<Node, String> {
-    let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| path.to_string_lossy().to_string());
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| path.to_string_lossy().to_string());
     if cancel.load(Ordering::Relaxed) {
         return Err("Scan cancelled.".into());
     }
@@ -205,22 +238,39 @@ fn scan_dir(
         let size = meta.len();
         files_counter.fetch_add(1, Ordering::Relaxed);
         bytes_counter.fetch_add(size, Ordering::Relaxed);
-        return Ok(Node { name, size, children: Vec::new() });
+        return Ok(Node {
+            name,
+            size,
+            children: Vec::new(),
+        });
     }
     if !meta.is_dir() {
-        return Ok(Node { name, size: 0, children: Vec::new() });
+        return Ok(Node {
+            name,
+            size: 0,
+            children: Vec::new(),
+        });
     }
 
     let mut children: Vec<Node> = Vec::new();
     let rd = match std::fs::read_dir(path) {
         Ok(r) => r,
-        Err(_) => return Ok(Node { name, size: 0, children }),
+        Err(_) => {
+            return Ok(Node {
+                name,
+                size: 0,
+                children,
+            })
+        }
     };
     for entry in rd {
         if cancel.load(Ordering::Relaxed) {
             return Err("Scan cancelled.".into());
         }
-        let entry = match entry { Ok(e) => e, Err(_) => continue };
+        let entry = match entry {
+            Ok(e) => e,
+            Err(_) => continue,
+        };
         let child_path = entry.path();
         match scan_dir(&child_path, cancel, files_counter, bytes_counter) {
             Ok(child) => children.push(child),
@@ -230,5 +280,9 @@ fn scan_dir(
     }
     children.sort_by(|a, b| b.size.cmp(&a.size));
     let size = children.iter().map(|c| c.size).sum();
-    Ok(Node { name, size, children })
+    Ok(Node {
+        name,
+        size,
+        children,
+    })
 }

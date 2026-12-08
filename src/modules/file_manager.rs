@@ -146,11 +146,8 @@ impl FileManagerModule {
         };
         match result {
             Ok(()) => {
-                self.pending.message = Some(format!(
-                    "Copied '{}' -> {}",
-                    entry.name,
-                    dst.path.display()
-                ));
+                self.pending.message =
+                    Some(format!("Copied '{}' -> {}", entry.name, dst.path.display()));
                 if self.active_pane == 0 {
                     self.right.refresh();
                 } else {
@@ -184,7 +181,8 @@ impl FileManagerModule {
             });
         match result {
             Ok(()) => {
-                self.pending.message = Some(format!("Moved '{}' -> {}", entry.name, dest.display()));
+                self.pending.message =
+                    Some(format!("Moved '{}' -> {}", entry.name, dest.display()));
                 self.left.refresh();
                 self.right.refresh();
             }
@@ -274,7 +272,8 @@ impl FileManagerModule {
             }
             PaneEvent::PathSubmitted(p) => {
                 self.active_pane = pane_index;
-                let cleaned = PathBuf::from(p.to_string_lossy().trim().trim_matches('"').to_string());
+                let cleaned =
+                    PathBuf::from(p.to_string_lossy().trim().trim_matches('"').to_string());
                 if cleaned.exists() {
                     self.pane_mut(pane_index).navigate(cleaned);
                 } else {
@@ -319,10 +318,18 @@ impl ToolModule for FileManagerModule {
     fn show(&mut self, _ctx: &egui::Context, ui: &mut egui::Ui) {
         // Action bar
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Copy →").on_hover_text("Copy selected item to the other pane").clicked() {
+            if ui
+                .button("Copy →")
+                .on_hover_text("Copy selected item to the other pane")
+                .clicked()
+            {
                 self.copy_selected();
             }
-            if ui.button("Move →").on_hover_text("Move selected item to the other pane").clicked() {
+            if ui
+                .button("Move →")
+                .on_hover_text("Move selected item to the other pane")
+                .clicked()
+            {
                 self.move_selected();
             }
             if ui.button("Rename").clicked() {
@@ -342,19 +349,31 @@ impl ToolModule for FileManagerModule {
             if ui.button("New Folder").clicked() {
                 self.pending.new_folder = Some(String::new());
             }
-            if ui.button("Open").on_hover_text("Open selected item with default app").clicked() {
+            if ui
+                .button("Open")
+                .on_hover_text("Open selected item with default app")
+                .clicked()
+            {
                 if let Some(entry) = self.active_pane_ref().selected_entry().cloned() {
                     open_path(&entry.path);
                 } else {
                     self.pending.message = Some("No item selected.".into());
                 }
             }
-            if ui.button("Reveal").on_hover_text("Reveal current folder in Explorer").clicked() {
+            if ui
+                .button("Reveal")
+                .on_hover_text("Reveal current folder in Explorer")
+                .clicked()
+            {
                 let p = self.active_pane_ref().path.clone();
                 open_path(&p);
             }
             ui.separator();
-            let target = if self.active_pane == 0 { "Left" } else { "Right" };
+            let target = if self.active_pane == 0 {
+                "Left"
+            } else {
+                "Right"
+            };
             ui.label(egui::RichText::new(format!("Active pane: {target}")).small());
         });
 
@@ -507,102 +526,108 @@ fn draw_pane(ui: &mut egui::Ui, pane: &mut Pane, is_active: bool, title: &str) -
         ui.visuals().widgets.noninteractive.bg_stroke
     };
 
-    egui::Frame::group(ui.style()).stroke(stroke).show(ui, |ui| {
-        ui.horizontal(|ui| {
-            ui.label(egui::RichText::new(title).strong());
-            if is_active {
-                ui.label(
-                    egui::RichText::new("(active)")
-                        .small()
-                        .color(ui.visuals().weak_text_color()),
-                );
-            }
-        });
-
-        ui.horizontal(|ui| {
-            if ui.button("⬆").on_hover_text("Up").clicked() {
-                event = PaneEvent::GoUp;
-            }
-            if ui.button("⟳").on_hover_text("Refresh").clicked() {
-                event = PaneEvent::Refresh;
-            }
-            let resp = ui.add(
-                egui::TextEdit::singleline(&mut pane.edit_path)
-                    .desired_width((ui.available_width() - 52.0).max(80.0))
-                    .hint_text("Path..."),
-            );
-            let go = ui.button("Go").clicked();
-            let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            if go || enter {
-                event = PaneEvent::PathSubmitted(PathBuf::from(pane.edit_path.trim()));
-            }
-        });
-
-        if let Some(err) = &pane.error {
-            ui.colored_label(egui::Color32::from_rgb(230, 120, 120), err);
-        }
-
-        ui.separator();
-
-        let avail = ui.available_height().max(120.0);
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .max_height(avail)
-            .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("Name").strong().small());
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.add_space(8.0);
-                        ui.label(egui::RichText::new("Modified").strong().small());
-                        ui.add_space(120.0);
-                        ui.label(egui::RichText::new("Size").strong().small());
-                    });
-                });
-                ui.separator();
-
-                for (i, entry) in pane.entries.iter().enumerate() {
-                    let is_selected = pane.selected == Some(i);
-                    let icon = if entry.is_dir { "📁" } else { "📄" };
-                    let size_text = if entry.is_dir {
-                        "—".to_string()
-                    } else {
-                        format_size(entry.size)
-                    };
-
-                    let row_resp = ui
-                        .horizontal(|ui| {
-                            let resp =
-                                ui.selectable_label(is_selected, format!("{icon}  {}", entry.name));
-                            ui.with_layout(
-                                egui::Layout::right_to_left(egui::Align::Center),
-                                |ui| {
-                                    ui.add_space(8.0);
-                                    ui.label(
-                                        egui::RichText::new(&entry.modified)
-                                            .small()
-                                            .color(ui.visuals().weak_text_color()),
-                                    );
-                                    ui.add_space(20.0);
-                                    ui.label(egui::RichText::new(size_text).small().monospace());
-                                },
-                            );
-                            resp
-                        })
-                        .inner;
-
-                    if row_resp.clicked() {
-                        event = PaneEvent::Select(i);
-                    }
-                    if row_resp.double_clicked() {
-                        if entry.is_dir {
-                            event = PaneEvent::Navigate(entry.path.clone());
-                        } else {
-                            event = PaneEvent::Open(entry.path.clone());
-                        }
-                    }
+    egui::Frame::group(ui.style())
+        .stroke(stroke)
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(title).strong());
+                if is_active {
+                    ui.label(
+                        egui::RichText::new("(active)")
+                            .small()
+                            .color(ui.visuals().weak_text_color()),
+                    );
                 }
             });
-    });
+
+            ui.horizontal(|ui| {
+                if ui.button("⬆").on_hover_text("Up").clicked() {
+                    event = PaneEvent::GoUp;
+                }
+                if ui.button("⟳").on_hover_text("Refresh").clicked() {
+                    event = PaneEvent::Refresh;
+                }
+                let resp = ui.add(
+                    egui::TextEdit::singleline(&mut pane.edit_path)
+                        .desired_width((ui.available_width() - 52.0).max(80.0))
+                        .hint_text("Path..."),
+                );
+                let go = ui.button("Go").clicked();
+                let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                if go || enter {
+                    event = PaneEvent::PathSubmitted(PathBuf::from(pane.edit_path.trim()));
+                }
+            });
+
+            if let Some(err) = &pane.error {
+                ui.colored_label(egui::Color32::from_rgb(230, 120, 120), err);
+            }
+
+            ui.separator();
+
+            let avail = ui.available_height().max(120.0);
+            egui::ScrollArea::vertical()
+                .auto_shrink([false, false])
+                .max_height(avail)
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new("Name").strong().small());
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.add_space(8.0);
+                            ui.label(egui::RichText::new("Modified").strong().small());
+                            ui.add_space(120.0);
+                            ui.label(egui::RichText::new("Size").strong().small());
+                        });
+                    });
+                    ui.separator();
+
+                    for (i, entry) in pane.entries.iter().enumerate() {
+                        let is_selected = pane.selected == Some(i);
+                        let icon = if entry.is_dir { "📁" } else { "📄" };
+                        let size_text = if entry.is_dir {
+                            "—".to_string()
+                        } else {
+                            format_size(entry.size)
+                        };
+
+                        let row_resp = ui
+                            .horizontal(|ui| {
+                                let resp = ui.selectable_label(
+                                    is_selected,
+                                    format!("{icon}  {}", entry.name),
+                                );
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        ui.add_space(8.0);
+                                        ui.label(
+                                            egui::RichText::new(&entry.modified)
+                                                .small()
+                                                .color(ui.visuals().weak_text_color()),
+                                        );
+                                        ui.add_space(20.0);
+                                        ui.label(
+                                            egui::RichText::new(size_text).small().monospace(),
+                                        );
+                                    },
+                                );
+                                resp
+                            })
+                            .inner;
+
+                        if row_resp.clicked() {
+                            event = PaneEvent::Select(i);
+                        }
+                        if row_resp.double_clicked() {
+                            if entry.is_dir {
+                                event = PaneEvent::Navigate(entry.path.clone());
+                            } else {
+                                event = PaneEvent::Open(entry.path.clone());
+                            }
+                        }
+                    }
+                });
+        });
 
     event
 }

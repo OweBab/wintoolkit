@@ -89,7 +89,10 @@ impl SearchModule {
                 batch.push(entry.path().to_string_lossy().to_string());
                 if batch.len() >= 1024 {
                     counter.fetch_add(batch.len(), Ordering::Relaxed);
-                    if tx.send(IndexMsg::Batch(std::mem::take(&mut batch))).is_err() {
+                    if tx
+                        .send(IndexMsg::Batch(std::mem::take(&mut batch)))
+                        .is_err()
+                    {
                         return;
                     }
                     batch = Vec::with_capacity(1024);
@@ -198,7 +201,9 @@ impl ToolModule for SearchModule {
             if self.indexing && ui.button("Cancel").clicked() {
                 self.cancel.store(true, Ordering::Relaxed);
             }
-            if !self.index.entries.is_empty() && !self.indexing && ui.button("Clear index").clicked()
+            if !self.index.entries.is_empty()
+                && !self.indexing
+                && ui.button("Clear index").clicked()
             {
                 self.index.entries.clear();
                 self.index.entries_lower.clear();
@@ -217,7 +222,10 @@ impl ToolModule for SearchModule {
             if resp.changed() {
                 self.refresh_results();
             }
-            if ui.checkbox(&mut self.filename_only, "Filename only").changed() {
+            if ui
+                .checkbox(&mut self.filename_only, "Filename only")
+                .changed()
+            {
                 self.refresh_results();
             }
         });
@@ -236,7 +244,9 @@ impl ToolModule for SearchModule {
         ui.separator();
 
         if self.query.trim().is_empty() {
-            ui.label("Enter a query to see results. Double-click a result to reveal it in Explorer.");
+            ui.label(
+                "Enter a query to see results. Double-click a result to reveal it in Explorer.",
+            );
         } else {
             ui.label(
                 egui::RichText::new(format!(
@@ -292,7 +302,11 @@ fn reveal_in_explorer(path: &str) {
     #[cfg(not(target_os = "windows"))]
     {
         let p = std::path::Path::new(path);
-        let target = if p.is_dir() { p } else { p.parent().unwrap_or(p) };
+        let target = if p.is_dir() {
+            p
+        } else {
+            p.parent().unwrap_or(p)
+        };
         let _ = std::process::Command::new("xdg-open").arg(target).spawn();
     }
 }
