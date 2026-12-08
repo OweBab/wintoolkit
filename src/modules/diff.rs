@@ -1,12 +1,32 @@
+use std::path::PathBuf;
+
 use eframe::egui;
+use similar::{ChangeTag, TextDiff};
+
 use crate::module::{status_bar, ToolModule};
+
+#[derive(Clone)]
+struct DiffLine {
+    tag: ChangeTag,
+    text: String,
+}
+
+#[derive(Clone)]
+struct DirEntry {
+    rel: String,
+    left_size: Option<u64>,
+    right_size: Option<u64>,
+    status: &'static str,
+}
 
 pub struct DiffModule {
     left_path: String,
     right_path: String,
-    left_text: String,
-    right_text: String,
+    mode_text: bool,
+    lines: Vec<DiffLine>,
+    dir_entries: Vec<DirEntry>,
     status: String,
+    summary: String,
 }
 
 impl DiffModule {
@@ -14,10 +34,74 @@ impl DiffModule {
         Self {
             left_path: String::new(),
             right_path: String::new(),
-            left_text: String::new(),
-            right_text: String::new(),
-            status: String::new(),
+            mode_text: true,
+            lines: Vec::new(),
+            dir_entries: Vec::new(),
+            status: "Load two files or two folders to compare.".into(),
+            summary: String::new(),
         }
+    }
+
+    fn load_text_diff(&mut self) {
+        self.lines.clear();
+        self.dir_entries.clear();
+        let left = PathBuf::from(self.left_path.trim());
+        let right = PathBuf::from(self.right_path.trim());
+        let ltext = match std::fs::read_to_string(&left) {
+            Ok(s) => s,
+            Err(e) => { self.status = format!("Left read failed: {e}"); return; }
+        };
+        let rtext = match std::fs::read_to_string(&right) {
+            Ok(s) => s,
+            Err(e) => { self.status = format!("Right read failed: {e}"); return; }
+        };
+        let diff = TextDiff::from_lines(&ltext, &rtext);
+        let mut adds = 0usize;
+        let mut dels = 0usize;
+        let mut same = 0usize;
+        for change in diff.iter_all_changes() {
+            let tag = change.tag();
+            let text = change.value().trim_end_matches(&['\r', '\n'][..]).to_string();
+            match tag {
+                ChangeTag::Insert => adds += 1,
+                ChangeTag::Delete => dels += 1,
+                ChangeTag::Equal => same += 1,
+            }
+            self.lines.push(DiffLine { tag, text });
+        }
+        self.summary = format!("{same} unchanged, {adds} added, {dels} removed");
+        self.status = "Text diff computed.".into();
+    }
+
+    fn load_dir_diff(&mut self) {
+        self.lines.clear();
+        self.dir_entries.clear();
+        let left = PathBuf::from(self.left_path.trim());
+        let right = PathBuf::from(self.right_path.trim());
+        if !left.is_dir() || !right.is_dir() {
+            self.status = "For directory diff, both paths must be folders.".into();
+            return;
+        }
+        let mut map: std::collections::BTreeMap<String, (Option<u64>, Option<u64>)> = std::collections::BTreeMap::new();
+        collect_files(&left, &left, &mut map, true);
+        collect_files(&right, &right, &mut map, false);
+
+        let mut same = 0usize;
+        let mut diff = 0usize;
+        let mut left_only = 0usize;
+        let mut right_only = 0usize;
+        for (rel, (ls, rs)) in map {
+            let status = match (ls, rs) {
+                (Some(a), Some(b)) if a == b => { same += 1; "same" }
+                (Some(_), Some(_)) => { diff += 1; "different" }
+                (Some(_), None) => { left_only += 1; "left only" }
+                (None, Some(_)) => { right_only += 1; "right only" }
+                (None, None) => "unknown",
+            };
+            self.dir_entries.push(DirEntry { rel, left_size: ls, right_size: rs, status });
+        }
+        self.summary = format!("{same} same, {diff} different, {left_only} left-only, {right_only} right-only");
+        self.status = "Directory diff computed.".into();
     }
 }
 
@@ -29,42 +113,94 @@ impl ToolModule for DiffModule {
 
     fn show(&mut self, _ctx: &egui::Context, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
+            ui.selectable_value(&mut self.mode_text, true, "Text diff");
+            ui.selectable_value(&mut self.mode_text, false, "Directory diff");
+        });
+
+        ui.horizontal(|ui| {
             ui.label("Left:");
-            ui.add(egui::TextEdit::singleline(&mut self.left_path).desired_width(260.0));
+            ui.add(egui::TextEdit::singleline(&mut self.left_path).desired_width(320.0).hint_text("C:\\path\\left.txt"));
             ui.label("Right:");
-            ui.add(egui::TextEdit::singleline(&mut self.right_path).desired_width(260.0));
-            if ui.button("Load & Diff").clicked() {
-                // Minimal, real file loading for the starter.
-                let l = std::fs::read_to_string(&self.left_path);
-                let r = std::fs::read_to_string(&self.right_path);
-                match (l, r) {
-                    (Ok(lt), Ok(rt)) => { self.left_text = lt; self.right_text = rt; self.status = "Loaded. TODO: compute/render line diff with `similar` crate.".into(); }
-                    (Err(e), _) => self.status = format!("Left load failed: {e}"),
-                    (_, Err(e)) => self.status = format!("Right load failed: {e}"),
-                }
+            ui.add(egui::TextEdit::singleline(&mut self.right_path).desired_width(320.0).hint_text("C:\\path\\right.txt"));
+            if ui.button("Compare").clicked() {
+                if self.mode_text { self.load_text_diff(); } else { self.load_dir_diff(); }
+            }
+            if ui.button("Clear").clicked() {
+                self.lines.clear();
+                self.dir_entries.clear();
+                self.summary.clear();
+                self.status = "Cleared.".into();
             }
         });
-        if !self.status.is_empty() { ui.label(&self.status); }
-        ui.add_space(4.0);
 
-        ui.columns(2, |cols| {
-            cols[0].label(egui::RichText::new("Left").strong());
-            egui::ScrollArea::vertical().id_source("diff_left").show(&mut cols[0], |ui| {
-                ui.add(egui::TextEdit::multiline(&mut self.left_text).desired_width(f32::INFINITY).font(egui::TextStyle::Monospace));
-            });
-            cols[1].label(egui::RichText::new("Right").strong());
-            egui::ScrollArea::vertical().id_source("diff_right").show(&mut cols[1], |ui| {
-                ui.add(egui::TextEdit::multiline(&mut self.right_text).desired_width(f32::INFINITY).font(egui::TextStyle::Monospace));
-            });
-        });
+        ui.label(egui::RichText::new(&self.status).small());
+        if !self.summary.is_empty() {
+            ui.label(egui::RichText::new(&self.summary).small().color(ui.visuals().weak_text_color()));
+        }
+        ui.separator();
 
-        ui.add_space(6.0);
-        ui.collapsing("Implementation plan", |ui| {
-            ui.label("• Text diff: `similar` crate (Myers) -> line ops (equal/insert/delete).");
-            ui.label("• Render colored line backgrounds (green/red/gray) in read-only viewers.");
-            ui.label("• Directory diff: compare relative paths + size/mtime, optional content hash.");
-            ui.label("• Drop loaded buffers on deactivate for large files.");
-        });
-        status_bar(ui, "Planned: line diff via `similar`, directory diff by metadata/hash.");
+        if self.mode_text {
+            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                for line in &self.lines {
+                    let (prefix, color) = match line.tag {
+                        ChangeTag::Equal => ("  ", ui.visuals().text_color()),
+                        ChangeTag::Insert => ("+ ", egui::Color32::from_rgb(120, 210, 120)),
+                        ChangeTag::Delete => ("- ", egui::Color32::from_rgb(230, 120, 120)),
+                    };
+                    ui.colored_label(color, format!("{prefix}{}", line.text));
+                }
+                if self.lines.is_empty() {
+                    ui.label("No diff loaded.");
+                }
+            });
+        } else {
+            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                egui::Grid::new("dir_diff_grid").striped(true).show(ui, |ui| {
+                    ui.strong("Status");
+                    ui.strong("Relative path");
+                    ui.strong("Left size");
+                    ui.strong("Right size");
+                    ui.end_row();
+                    for e in &self.dir_entries {
+                        let color = match e.status {
+                            "same" => ui.visuals().text_color(),
+                            "different" => egui::Color32::from_rgb(240, 190, 90),
+                            "left only" => egui::Color32::from_rgb(230, 120, 120),
+                            "right only" => egui::Color32::from_rgb(120, 210, 120),
+                            _ => ui.visuals().text_color(),
+                        };
+                        ui.colored_label(color, e.status);
+                        ui.label(&e.rel);
+                        ui.label(e.left_size.map(|v| v.to_string()).unwrap_or_else(|| "-".into()));
+                        ui.label(e.right_size.map(|v| v.to_string()).unwrap_or_else(|| "-".into()));
+                        ui.end_row();
+                    }
+                });
+                if self.dir_entries.is_empty() {
+                    ui.label("No directory diff loaded.");
+                }
+            });
+        }
+
+        status_bar(ui, "Text diff uses line-based comparison. Directory diff compares relative paths and file sizes.");
+    }
+}
+
+fn collect_files(base: &PathBuf, dir: &PathBuf, map: &mut std::collections::BTreeMap<String, (Option<u64>, Option<u64>)>, is_left: bool) {
+    let rd = match std::fs::read_dir(dir) {
+        Ok(r) => r,
+        Err(_) => return,
+    };
+    for entry in rd.flatten() {
+        let path = entry.path();
+        let meta = match entry.metadata() { Ok(m) => m, Err(_) => continue };
+        if meta.is_dir() {
+            collect_files(base, &path, map, is_left);
+        } else if meta.is_file() {
+            let rel = path.strip_prefix(base).unwrap_or(&path).to_string_lossy().replace('\\', "/");
+            let size = meta.len();
+            let slot = map.entry(rel).or_insert((None, None));
+            if is_left { slot.0 = Some(size); } else { slot.1 = Some(size); }
+        }
     }
 }

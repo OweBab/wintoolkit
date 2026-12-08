@@ -18,11 +18,11 @@ Built with **Rust + eframe/egui** (no Electron, no webview), it focuses on small
 |---|---|---|
 | File Manager | **Working** | Dual-pane browsing with copy, move, rename, delete, and folder creation |
 | Instant Search | **Working** | Background filename indexing with instant case-insensitive filtering |
-| Archive Manager | Planned | Compress/extract `.zip` and `.7z` archives |
-| Quick Utilities | Planned | Global hotkeys (always-on-top, color picker) with event-driven Win32 hooks |
-| Disk Analyzer | Planned | Folder size scanning with a visual size breakdown |
-| Folder Sync | Planned | One-way/two-way sync based on size and modified time |
-| Diff | Planned | Side-by-side text comparison and basic directory diff |
+| Archive Manager | **Working** | Compress/extract `.zip` and `.7z` archives on a background thread |
+| Quick Utilities | **Working** | Always-on-top toggle and screen color picker (Windows hotkeys supported) |
+| Disk Analyzer | **Working** | Folder size scanning with a visual size breakdown |
+| Folder Sync | **Working** | One-way/two-way sync preview/apply based on size and modified time |
+| Diff | **Working** | Line-based text diff and basic directory diff |
 
 ## Tech stack
 

@@ -482,7 +482,7 @@ impl ToolModule for FileManagerModule {
 fn draw_pane(ui: &mut egui::Ui, pane: &mut Pane, is_active: bool, title: &str) -> PaneEvent {
     let mut event = PaneEvent::None;
     let stroke = if is_active {
-        egui::Stroke::new(1.5, ui.visuals().selection.stroke.color)
+        egui::Stroke::new(1.5_f32, ui.visuals().selection.stroke.color)
     } else {
         ui.visuals().widgets.noninteractive.bg_stroke
     };

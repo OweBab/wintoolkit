@@ -4,6 +4,7 @@ use eframe::egui;
 /// Keep heavy state lazy (Option/Vec cleared on deactivate) so inactive modules
 /// do not consume meaningful RAM/CPU.
 pub trait ToolModule {
+    #[allow(dead_code)]
     fn id(&self) -> &'static str;
     fn name(&self) -> &'static str;
     fn icon(&self) -> &'static str;
