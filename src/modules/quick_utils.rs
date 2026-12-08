@@ -195,7 +195,14 @@ impl ToolModule for QuickUtilsModule {
                 let (rect, _) = ui.allocate_exact_size(egui::vec2(44.0, 22.0), egui::Sense::hover());
                 ui.painter().rect_filled(rect, 4.0, color);
                 ui.painter().rect_stroke(rect, 4.0, ui.visuals().widgets.noninteractive.bg_stroke);
-                ui.monospace(format!("#{:02X}{:02X}{:02X}", self.picked_color[0], self.picked_color[1], self.picked_color[2]));
+                let hex = format!("#{:02X}{:02X}{:02X}", self.picked_color[0], self.picked_color[1], self.picked_color[2]);
+                ui.monospace(&hex);
+                if ui.small_button("Copy hex").clicked() {
+                    match copy_text_to_clipboard(&hex) {
+                        Ok(()) => self.status = format!("Copied {hex} to clipboard."),
+                        Err(e) => self.status = format!("Clipboard copy failed: {e}"),
+                    }
+                }
             });
             if !self.last_pick_msg.is_empty() {
                 ui.label(egui::RichText::new(&self.last_pick_msg).small());

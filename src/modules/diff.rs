@@ -119,11 +119,15 @@ impl ToolModule for DiffModule {
 
         ui.horizontal(|ui| {
             ui.label("Left:");
-            ui.add(egui::TextEdit::singleline(&mut self.left_path).desired_width(320.0).hint_text("C:\\path\\left.txt"));
+            ui.add(egui::TextEdit::singleline(&mut self.left_path).desired_width(300.0).hint_text("C:\\path\\left.txt"));
             ui.label("Right:");
-            ui.add(egui::TextEdit::singleline(&mut self.right_path).desired_width(320.0).hint_text("C:\\path\\right.txt"));
+            ui.add(egui::TextEdit::singleline(&mut self.right_path).desired_width(300.0).hint_text("C:\\path\\right.txt"));
             if ui.button("Compare").clicked() {
                 if self.mode_text { self.load_text_diff(); } else { self.load_dir_diff(); }
+            }
+            if ui.button("Swap").clicked() {
+                std::mem::swap(&mut self.left_path, &mut self.right_path);
+                self.status = "Swapped left/right.".into();
             }
             if ui.button("Clear").clicked() {
                 self.lines.clear();

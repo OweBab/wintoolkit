@@ -259,6 +259,17 @@ impl ToolModule for SyncModule {
             ui.horizontal(|ui| {
                 if ui.button("Preview").clicked() { self.build_plan(); }
                 if ui.button("Apply Sync").clicked() { self.apply_plan(); }
+                if ui.button("Create target folder").clicked() {
+                    let dst = PathBuf::from(self.target.trim());
+                    if dst.as_os_str().is_empty() {
+                        self.status = "Target path is empty.".into();
+                    } else {
+                        match std::fs::create_dir_all(&dst) {
+                            Ok(()) => self.status = format!("Created target folder: {}", dst.display()),
+                            Err(e) => self.status = format!("Failed to create target: {e}"),
+                        }
+                    }
+                }
                 if ui.button("Clear plan").clicked() { self.plan.clear(); self.status = "Plan cleared.".into(); }
             });
         });

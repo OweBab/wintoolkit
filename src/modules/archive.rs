@@ -16,9 +16,10 @@ enum ArchiveMsg {
 }
 
 pub struct ArchiveModule {
-    archive_path: String,
-    source_folder: String,
-    output_dir: String,
+    extract_archive_path: String,
+    extract_output_dir: String,
+    compress_source_folder: String,
+    compress_output_path: String,
     status: String,
     rx: Option<Receiver<ArchiveMsg>>,
     running: bool,
@@ -27,9 +28,10 @@ pub struct ArchiveModule {
 impl ArchiveModule {
     pub fn new() -> Self {
         Self {
-            archive_path: String::new(),
-            source_folder: String::new(),
-            output_dir: String::new(),
+            extract_archive_path: String::new(),
+            extract_output_dir: String::new(),
+            compress_source_folder: String::new(),
+            compress_output_path: String::new(),
             status: "Ready. Pick an archive to extract, or a folder to compress.".into(),
             rx: None,
             running: false,
@@ -62,13 +64,13 @@ impl ArchiveModule {
 
     fn start_extract(&mut self) {
         if self.running { return; }
-        let archive = PathBuf::from(self.archive_path.trim());
-        let out = PathBuf::from(self.output_dir.trim());
+        let archive = PathBuf::from(self.extract_archive_path.trim().trim_matches('"'));
+        let out = PathBuf::from(self.extract_output_dir.trim().trim_matches('"'));
         if !archive.exists() {
             self.status = "Archive file does not exist.".into();
             return;
         }
-        if self.output_dir.trim().is_empty() {
+        if out.as_os_str().is_empty() {
             self.status = "Output folder is required.".into();
             return;
         }
@@ -87,15 +89,19 @@ impl ArchiveModule {
 
     fn start_compress(&mut self, format: &str) {
         if self.running { return; }
-        let src = PathBuf::from(self.source_folder.trim());
-        let archive = PathBuf::from(self.archive_path.trim());
+        let src = PathBuf::from(self.compress_source_folder.trim().trim_matches('"'));
+        let mut archive = PathBuf::from(self.compress_output_path.trim().trim_matches('"'));
         if !src.is_dir() {
             self.status = "Source folder must be an existing directory.".into();
             return;
         }
-        if self.archive_path.trim().is_empty() {
-            self.status = "Archive path is required.".into();
+        if archive.as_os_str().is_empty() {
+            self.status = "Output archive path is required.".into();
             return;
+        }
+        let ext = format!(".{format}");
+        if !archive.to_string_lossy().to_lowercase().ends_with(&ext) {
+            archive.set_extension(format);
         }
         let (tx, rx) = mpsc::channel();
         self.rx = Some(rx);
@@ -130,11 +136,11 @@ impl ToolModule for ArchiveModule {
             ui.label(egui::RichText::new("Extract").strong());
             ui.horizontal(|ui| {
                 ui.label("Archive:");
-                ui.add(egui::TextEdit::singleline(&mut self.archive_path).desired_width(460.0).hint_text("C:\\path\\file.zip or .7z"));
+                ui.add(egui::TextEdit::singleline(&mut self.extract_archive_path).desired_width(460.0).hint_text("C:\\path\\file.zip or .7z"));
             });
             ui.horizontal(|ui| {
                 ui.label("Output: ");
-                ui.add(egui::TextEdit::singleline(&mut self.output_dir).desired_width(460.0).hint_text("C:\\path\\output"));
+                ui.add(egui::TextEdit::singleline(&mut self.extract_output_dir).desired_width(460.0).hint_text("C:\\path\\output-folder"));
             });
             if ui.add_enabled(!self.running, egui::Button::new("Extract")).clicked() {
                 self.start_extract();
@@ -146,24 +152,17 @@ impl ToolModule for ArchiveModule {
             ui.label(egui::RichText::new("Compress").strong());
             ui.horizontal(|ui| {
                 ui.label("Source folder:");
-                ui.add(egui::TextEdit::singleline(&mut self.source_folder).desired_width(430.0).hint_text("C:\\path\\folder"));
+                ui.add(egui::TextEdit::singleline(&mut self.compress_source_folder).desired_width(430.0).hint_text("C:\\path\\folder"));
             });
             ui.horizontal(|ui| {
                 ui.label("Output archive:");
-                ui.add(egui::TextEdit::singleline(&mut self.archive_path).desired_width(420.0).hint_text("C:\\path\\archive.zip"));
+                ui.add(egui::TextEdit::singleline(&mut self.compress_output_path).desired_width(420.0).hint_text("C:\\path\\archive.zip"));
             });
             ui.horizontal(|ui| {
                 if ui.add_enabled(!self.running, egui::Button::new("Create .zip")).clicked() {
-                    // ensure extension
-                    if !self.archive_path.to_lowercase().ends_with(".zip") {
-                        self.archive_path.push_str(".zip");
-                    }
                     self.start_compress("zip");
                 }
                 if ui.add_enabled(!self.running, egui::Button::new("Create .7z")).clicked() {
-                    if !self.archive_path.to_lowercase().ends_with(".7z") {
-                        self.archive_path.push_str(".7z");
-                    }
                     self.start_compress("7z");
                 }
             });
@@ -213,13 +212,16 @@ fn extract_zip(archive: &Path, out: &Path, tx: &mpsc::Sender<ArchiveMsg>) -> Res
 fn extract_7z(archive: &Path, out: &Path, _tx: &mpsc::Sender<ArchiveMsg>) -> Result<usize, String> {
     fs::create_dir_all(out).map_err(|e| e.to_string())?;
     sevenz_rust::decompress_file(archive, out).map_err(|e| e.to_string())?;
-    // sevenz-rust doesn't give a count; estimate by walking output (cheap enough).
     let count = WalkDir::new(out).into_iter().filter_map(|e| e.ok()).filter(|e| e.file_type().is_file()).count();
     Ok(count)
 }
 
 fn compress_zip(src: &Path, archive: &Path, tx: &mpsc::Sender<ArchiveMsg>) -> Result<usize, String> {
-    if let Some(parent) = archive.parent() { fs::create_dir_all(parent).map_err(|e| e.to_string())?; }
+    if let Some(parent) = archive.parent() {
+        if !parent.as_os_str().is_empty() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+    }
     let file = File::create(archive).map_err(|e| e.to_string())?;
     let mut zip = zip::ZipWriter::new(file);
     let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
@@ -249,7 +251,11 @@ fn compress_zip(src: &Path, archive: &Path, tx: &mpsc::Sender<ArchiveMsg>) -> Re
 }
 
 fn compress_7z(src: &Path, archive: &Path, _tx: &mpsc::Sender<ArchiveMsg>) -> Result<usize, String> {
-    if let Some(parent) = archive.parent() { fs::create_dir_all(parent).map_err(|e| e.to_string())?; }
+    if let Some(parent) = archive.parent() {
+        if !parent.as_os_str().is_empty() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+    }
     sevenz_rust::compress_to_path(src, archive).map_err(|e| e.to_string())?;
     let count = WalkDir::new(src).into_iter().filter_map(|e| e.ok()).filter(|e| e.file_type().is_file()).count();
     Ok(count)

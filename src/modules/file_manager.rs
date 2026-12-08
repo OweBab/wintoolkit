@@ -274,11 +274,12 @@ impl FileManagerModule {
             }
             PaneEvent::PathSubmitted(p) => {
                 self.active_pane = pane_index;
-                if p.exists() {
-                    self.pane_mut(pane_index).navigate(p);
+                let cleaned = PathBuf::from(p.to_string_lossy().trim().trim_matches('"').to_string());
+                if cleaned.exists() {
+                    self.pane_mut(pane_index).navigate(cleaned);
                 } else {
                     self.pane_mut(pane_index).error =
-                        Some(format!("Path does not exist: {}", p.display()));
+                        Some(format!("Path does not exist: {}", cleaned.display()));
                 }
             }
         }
@@ -317,19 +318,11 @@ impl ToolModule for FileManagerModule {
 
     fn show(&mut self, _ctx: &egui::Context, ui: &mut egui::Ui) {
         // Action bar
-        ui.horizontal(|ui| {
-            if ui
-                .button("Copy →")
-                .on_hover_text("Copy selected item to the other pane")
-                .clicked()
-            {
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Copy →").on_hover_text("Copy selected item to the other pane").clicked() {
                 self.copy_selected();
             }
-            if ui
-                .button("Move →")
-                .on_hover_text("Move selected item to the other pane")
-                .clicked()
-            {
+            if ui.button("Move →").on_hover_text("Move selected item to the other pane").clicked() {
                 self.move_selected();
             }
             if ui.button("Rename").clicked() {
@@ -349,9 +342,36 @@ impl ToolModule for FileManagerModule {
             if ui.button("New Folder").clicked() {
                 self.pending.new_folder = Some(String::new());
             }
+            if ui.button("Open").on_hover_text("Open selected item with default app").clicked() {
+                if let Some(entry) = self.active_pane_ref().selected_entry().cloned() {
+                    open_path(&entry.path);
+                } else {
+                    self.pending.message = Some("No item selected.".into());
+                }
+            }
+            if ui.button("Reveal").on_hover_text("Reveal current folder in Explorer").clicked() {
+                let p = self.active_pane_ref().path.clone();
+                open_path(&p);
+            }
             ui.separator();
             let target = if self.active_pane == 0 { "Left" } else { "Right" };
             ui.label(egui::RichText::new(format!("Active pane: {target}")).small());
+        });
+
+        // Drive shortcuts
+        ui.horizontal_wrapped(|ui| {
+            ui.label(egui::RichText::new("Drives:").small());
+            for drive in available_drives() {
+                let label = drive.to_string_lossy().to_string();
+                if ui.small_button(&label).clicked() {
+                    self.active_pane_mut().navigate(drive);
+                }
+            }
+            if ui.small_button("Home").clicked() {
+                if let Some(h) = home_dir() {
+                    self.active_pane_mut().navigate(h);
+                }
+            }
         });
 
         if let Some(msg) = &self.pending.message.clone() {
@@ -618,6 +638,17 @@ fn read_dir_entries(path: &Path) -> Result<Vec<FsEntry>, String> {
             .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
     });
     Ok(entries)
+}
+
+fn available_drives() -> Vec<PathBuf> {
+    let mut drives = Vec::new();
+    for letter in b'A'..=b'Z' {
+        let p = PathBuf::from(format!("{}:\\", letter as char));
+        if p.exists() {
+            drives.push(p);
+        }
+    }
+    drives
 }
 
 fn format_system_time(time: std::time::SystemTime) -> String {

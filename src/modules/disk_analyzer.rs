@@ -17,7 +17,6 @@ struct Node {
 }
 
 enum ScanMsg {
-    Progress { files: u64, bytes: u64 },
     Done(Node),
     Error(String),
 }
@@ -88,7 +87,6 @@ impl DiskAnalyzerModule {
         if let Some(rx) = &self.rx {
             while let Ok(msg) = rx.try_recv() {
                 match msg {
-                    ScanMsg::Progress { .. } => {}
                     ScanMsg::Done(node) => done = Some(node),
                     ScanMsg::Error(e) => err = Some(e),
                 }

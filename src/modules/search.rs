@@ -30,6 +30,7 @@ pub struct SearchModule {
     status: String,
     root: String,
     max_results: usize,
+    filename_only: bool,
 }
 
 impl SearchModule {
@@ -52,6 +53,7 @@ impl SearchModule {
             status: "Not indexed. Choose a root and click Index.".into(),
             root: default_root,
             max_results: 500,
+            filename_only: false,
         }
     }
 
@@ -142,7 +144,15 @@ impl SearchModule {
         // Simple substring scan. Fast enough for hundreds of thousands of paths in release.
         // Upgrade path: trigram index or NTFS MFT (USN journal) for Everything-like scale.
         for (i, lower) in self.index.entries_lower.iter().enumerate() {
-            if lower.contains(&q) {
+            let haystack = if self.filename_only {
+                std::path::Path::new(lower)
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or(lower)
+            } else {
+                lower.as_str()
+            };
+            if haystack.contains(&q) {
                 self.results.push(i);
                 if self.results.len() >= self.max_results {
                     break;
@@ -201,10 +211,13 @@ impl ToolModule for SearchModule {
             ui.label("Search:");
             let resp = ui.add(
                 egui::TextEdit::singleline(&mut self.query)
-                    .desired_width((ui.available_width() - 10.0).max(100.0))
+                    .desired_width((ui.available_width() - 220.0).max(100.0))
                     .hint_text("Type to filter indexed paths (case-insensitive substring)"),
             );
             if resp.changed() {
+                self.refresh_results();
+            }
+            if ui.checkbox(&mut self.filename_only, "Filename only").changed() {
                 self.refresh_results();
             }
         });
